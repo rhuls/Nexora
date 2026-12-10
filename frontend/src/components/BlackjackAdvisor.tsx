@@ -8,8 +8,8 @@ import { ErrorBox } from './ui';
 import { StakePanel } from './StakePanel';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
-/** Chips small enough to build a stake by tapping. Larger amounts are typed. */
-const CHIP_BUTTONS = [20, 50, 100, 200, 500, 1000];
+/** Quick additions for the amount a hand won or lost. Anything else is typed. */
+const AMOUNT_BUTTONS = [20, 50, 100, 200, 500, 1000];
 const card = (rank: number): string => RANKS[rank] ?? '?';
 const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 const signed = (v: number, d = 4): string => (v >= 0 ? '+' : '') + v.toFixed(d);
@@ -123,18 +123,18 @@ export function BlackjackAdvisor({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [handId, setHandId] = useState(1);
-  // What is going on this hand. It starts at whatever the edge supports, so the common case takes
-  // no typing; leaving it at zero is how you sit a hand out.
-  const [stake, setStake] = useState(0);
-  const [stakeTouched, setStakeTouched] = useState(false);
+  // What the hand won or lost, entered when it is over. Defaults to the stake the edge supports,
+  // which is usually what was put on, and is overridden by typing the real figure.
+  const [amount, setAmount] = useState(0);
+  const [amountTouched, setAmountTouched] = useState(false);
   const [advice, setAdvice] = useState<StakeAdvice | null>(null);
   const [lastChange, setLastChange] = useState<number | null>(null);
 
   // Fill the stake from the advice once, per hand, until the player overrides it.
   useEffect(() => {
-    if (!advice || stakeTouched) return;
-    setStake(Math.min(advice.stake, bankroll));
-  }, [advice, stakeTouched, bankroll]);
+    if (!advice || amountTouched) return;
+    setAmount(Math.min(advice.stake, bankroll));
+  }, [advice, amountTouched, bankroll]);
 
   // Nothing may be picked that the shoe no longer holds.
   const remaining = useMemo(() => {
@@ -224,21 +224,16 @@ export function BlackjackAdvisor({
       }
     }
 
-    // A push returns the stake. A win on a natural pays the table rate; otherwise a win pays the
-    // stake, doubled if the hand was. A loss costs the stake, doubled likewise. A natural is two
-    // cards, so it can never also be a double.
-    const natural = player.length === 2 && handTotal(player).total === 21;
-    const atRisk = doubled ? stake * 2 : stake;
-    const moneyNet =
-      reported === 'push' ? 0
-        : reported === 'win' ? (natural ? stake * rules.blackjackPays : atRisk)
-          : -atRisk;
-    if (stake > 0) onBankrollChange(Math.max(0, bankroll + moneyNet));
-    setLastChange(stake > 0 ? moneyNet : null);
+    // Whatever actually changed hands. Taking the figure rather than deriving it means a natural,
+    // a double, a split or a table that pays something unusual all come out right without the app
+    // having to guess which of those happened.
+    const moneyNet = reported === 'push' ? 0 : reported === 'win' ? amount : -amount;
+    if (amount > 0) onBankrollChange(Math.max(0, bankroll + moneyNet));
+    setLastChange(amount > 0 && reported !== 'push' ? moneyNet : null);
 
     onHandRecorded({
       id: handId,
-      stake,
+      stake: amount,
       moneyNet,
       playerCards: opening,
       dealerUpcard: upcard!,
@@ -253,9 +248,11 @@ export function BlackjackAdvisor({
 
     setSeen((s) => [...s, ...player, ...(dealerFinal.length >= 2 ? dealerFinal : [upcard!])]);
     setHandId((n) => n + 1);
-    const moneyNote = stake > 0
-      ? `${reported === 'win' ? 'Won' : reported === 'lose' ? 'Lost' : 'Pushed'} on R${stake.toLocaleString()} \u2014 bankroll ${moneyNet >= 0 ? 'up' : 'down'} R${Math.abs(Math.round(moneyNet)).toLocaleString()}.`
-      : 'Nothing was staked, so the bankroll is unchanged.';
+    const moneyNote = reported === 'push'
+      ? 'Pushed \u2014 the bankroll is unchanged.'
+      : amount > 0
+        ? `${reported === 'win' ? 'Won' : 'Lost'} R${amount.toLocaleString()} \u2014 bankroll ${moneyNet >= 0 ? 'up' : 'down'} to R${Math.max(0, bankroll + moneyNet).toLocaleString()}.`
+        : 'No amount given, so the bankroll is unchanged.';
     setNote(
       dealerFinal.length < 2
         ? `${moneyNote} Add the dealer’s final cards next time and the hand also joins the observation record.`
@@ -264,8 +261,8 @@ export function BlackjackAdvisor({
           : moneyNote,
     );
     reset();
-    setStake(0);
-    setStakeTouched(false);
+    setAmount(0);
+    setAmountTouched(false);
     setBusy(false);
   };
 
@@ -333,52 +330,6 @@ export function BlackjackAdvisor({
 
           {error && <ErrorBox message={error} />}
 
-          <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">You put on</span>
-              <input
-                type="number"
-                min={0}
-                step={20}
-                value={stake}
-                onChange={(e) => { setStakeTouched(true); setStake(Math.max(0, Number(e.target.value))); }}
-                className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-lg text-slate-100"
-              />
-              {advice && advice.stake > 0 && stake !== advice.stake && (
-                <button
-                  type="button"
-                  onClick={() => { setStakeTouched(true); setStake(Math.min(advice.stake, bankroll)); }}
-                  className="rounded-md border border-emerald-700 px-2 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
-                >
-                  use R{advice.stake.toLocaleString()}
-                </button>
-              )}
-              {stake > 0 && (
-                <button type="button" onClick={() => { setStakeTouched(true); setStake(0); }} className="text-[11px] text-slate-500 hover:text-rose-300">
-                  sit out
-                </button>
-              )}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {CHIP_BUTTONS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  disabled={stake + chip > bankroll}
-                  onClick={() => { setStakeTouched(true); setStake((v) => v + chip); }}
-                  className="rounded-md border border-slate-700 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-emerald-500 hover:text-emerald-300 disabled:opacity-30"
-                >
-                  +{chip.toLocaleString()}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              {stake === 0
-                ? 'Nothing on: this hand will not move the bankroll.'
-                : `R${stake.toLocaleString()} on. A win returns R${stake.toLocaleString()}, a loss costs it.`}
-            </p>
-          </div>
-
           {!finishing ? (
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -422,24 +373,67 @@ export function BlackjackAdvisor({
               </div>
 
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-200">How did it go?</p>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-200">How did it go, and for how much?</p>
                 {computed && (
                   <p className="mt-0.5 text-[11px] text-sky-200/70">From the cards entered this is a {computed}. Your answer is what gets recorded.</p>
                 )}
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(['win', 'lose', 'push'] as const).map((o) => (
+
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-2xl text-slate-500">R</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={20}
+                    value={amount}
+                    onChange={(e) => { setAmountTouched(true); setAmount(Math.max(0, Number(e.target.value))); }}
+                    className="w-36 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-2xl text-slate-100"
+                    aria-label="How much the hand won or lost"
+                  />
+                  {AMOUNT_BUTTONS.map((chip) => (
                     <button
-                      key={o}
+                      key={chip}
                       type="button"
-                      disabled={busy}
-                      onClick={() => void report(o)}
-                      className="rounded-md bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+                      onClick={() => { setAmountTouched(true); setAmount((v) => v + chip); }}
+                      className="rounded-md border border-slate-700 px-2 py-1 font-mono text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300"
                     >
-                      {o === 'win' ? 'I won' : o === 'lose' ? 'I lost' : 'Push'}
+                      +{chip.toLocaleString()}
                     </button>
                   ))}
+                  {amount > 0 && (
+                    <button type="button" onClick={() => { setAmountTouched(true); setAmount(0); }} className="text-[11px] text-slate-500 hover:text-rose-300">clear</button>
+                  )}
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || amount <= 0}
+                    onClick={() => void report('win')}
+                    className="rounded-md bg-emerald-500 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                  >
+                    I won R{amount.toLocaleString()}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || amount <= 0}
+                    onClick={() => void report('lose')}
+                    className="rounded-md bg-rose-500 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-rose-400 disabled:opacity-40"
+                  >
+                    I lost R{amount.toLocaleString()}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void report('push')}
+                    className="rounded-md bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+                  >
+                    Push
+                  </button>
                   <button type="button" onClick={() => setFinishing(false)} className="ml-auto text-[11px] text-slate-500 hover:text-slate-300">back</button>
                 </div>
+                {amount <= 0 && (
+                  <p className="mt-1.5 text-[11px] text-sky-200/70">Put in what the hand won or lost and the bankroll moves by it.</p>
+                )}
               </div>
             </div>
           )}

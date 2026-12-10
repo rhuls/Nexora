@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type BlackjackRules, type StakeAdvice, type StakeResponse } from '../services/api';
 
-const money = (v: number): string => `R${Math.round(v).toLocaleString()}`;
+// Small amounts keep their cents: the expected loss on a minimum bet is a few cents, and rounding
+// it to the nearest rand printed "loses R0", which reads as costing nothing.
+const money = (v: number): string =>
+  Math.abs(v) > 0 && Math.abs(v) < 10 ? `R${v.toFixed(2)}` : `R${Math.round(v).toLocaleString()}`;
 const signedMoney = (v: number): string => (v >= 0 ? '+' : '−') + money(Math.abs(v));
 const pct = (v: number, d = 3): string => `${(v * 100).toFixed(d)}%`;
 
