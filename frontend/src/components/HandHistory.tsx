@@ -54,8 +54,8 @@ export function HandHistory({ history }: { history: PlayedHand[] }) {
                   </Fact>
                   <Fact label="Dealer">{cards(h.dealerFinal)}</Fact>
                   <Fact label="Money">
-                    {h.stake > 0
-                      ? `R${h.stake.toLocaleString()} on, ${h.moneyNet >= 0 ? '+' : '−'}R${Math.abs(Math.round(h.moneyNet)).toLocaleString()}`
+                    {h.wager > 0
+                      ? `R${h.wager.toLocaleString()} on, ${h.moneyNet >= 0 ? '+' : '−'}R${Math.abs(Math.round(h.moneyNet)).toLocaleString()}`
                       : 'sat this one out'}
                   </Fact>
                 </div>

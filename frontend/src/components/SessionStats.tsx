@@ -22,9 +22,9 @@ export function SessionStats({ history }: { history: PlayedHand[] }) {
   const recorded = history.filter((h) => h.recorded === 'yes').length;
   const needsToken = history.some((h) => h.recorded === 'unauthorised');
   const mismatched = history.filter((h) => h.computed !== null && h.computed !== h.reported).length;
-  const staked = history.reduce((sum, h) => sum + h.stake, 0);
+  const staked = history.reduce((sum, h) => sum + h.wager, 0);
   const moneyNet = history.reduce((sum, h) => sum + h.moneyNet, 0);
-  const betHands = history.filter((h) => h.stake > 0).length;
+  const betHands = history.filter((h) => h.wager > 0).length;
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
