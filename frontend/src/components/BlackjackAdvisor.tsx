@@ -258,10 +258,10 @@ export function BlackjackAdvisor({
       : 'Nothing was staked, so the bankroll is unchanged.';
     setNote(
       dealerFinal.length < 2
-        ? 'Result kept for this session. Add the dealer’s final cards next time and the hand also joins the observation record, which is what the model is judged against.'
+        ? `${moneyNote} Add the dealer’s final cards next time and the hand also joins the observation record.`
         : recorded === 'unauthorised'
-          ? 'Result kept for this session. Adding it to the observation record needs the deployment token.'
-          : null,
+          ? `${moneyNote} Adding it to the observation record needs the deployment token.`
+          : moneyNote,
     );
     reset();
     setStake(0);
