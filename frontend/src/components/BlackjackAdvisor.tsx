@@ -184,11 +184,15 @@ export function BlackjackAdvisor({
     return Math.max(0, Math.min(sized, affordable));
   }, [advice, bankroll]);
 
-  // It stays automatic until you change it, and the auto button hands control back.
+  // The bet goes on before the cards and is frozen the moment one is dealt, exactly as at a table.
+  // Freezing matters for more than realism: the sized bet is a fraction of the bankroll, so without
+  // it settling a hand would move the bankroll, resize the wager, and settle the same hand again at
+  // the new figure. It re-arms when the table is cleared, and the auto button hands control back.
+  const handStarted = player.length > 0 || dealer.length > 0;
   useEffect(() => {
-    if (wagerTouched) return;
+    if (wagerTouched || handStarted) return;
     setWager(autoWager);
-  }, [autoWager, wagerTouched]);
+  }, [autoWager, wagerTouched, handStarted]);
 
   // Settling moves the money. Changing the wager afterwards corrects what was applied rather than
   // adding to it, so a hand can be fixed up without the bankroll drifting.
@@ -230,7 +234,6 @@ export function BlackjackAdvisor({
     setTrail([]);
     setAnalysis(null);
     setTarget('me');
-    setWager(0);
     setWagerTouched(false);
     setApplied(null);
     setHandId((n) => n + 1);
