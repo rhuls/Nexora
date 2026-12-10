@@ -288,6 +288,16 @@ export function BlackjackAdvisor({
           <div>
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                Your hand {player.length > 0 && <span className="ml-1 font-mono text-sm text-slate-200">{mine.total}{mine.soft ? ' soft' : ''}</span>}
+                {doubled && <span className="ml-2 rounded bg-slate-700/70 px-1.5 py-0.5 text-[10px] text-slate-300">doubled</span>}
+              </p>
+            </div>
+            <div className="mt-1.5"><Chips cards={player} onRemove={finishing ? undefined : (i) => setPlayer((p) => p.filter((_, j) => j !== i))} /></div>
+          </div>
+
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
                 Dealer shows {upcard !== null && <span className="ml-1 font-mono text-sm text-slate-200">{card(upcard)}</span>}
               </p>
               {upcard !== null && !finishing && (
@@ -297,30 +307,23 @@ export function BlackjackAdvisor({
             <div className="mt-1.5">{upcard === null ? <span className="text-xs text-slate-600">not picked yet</span> : <Chips cards={[upcard]} />}</div>
           </div>
 
-          <div>
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-                Your hand {player.length > 0 && <span className="ml-1 font-mono text-sm text-slate-200">{mine.total}{mine.soft ? ' soft' : ''}</span>}
-                {doubled && <span className="ml-2 rounded bg-slate-700/70 px-1.5 py-0.5 text-[10px] text-slate-300">doubled</span>}
-              </p>
-            </div>
-            <div className="mt-1.5"><Chips cards={player} onRemove={finishing ? undefined : (i) => setPlayer((p) => p.filter((_, j) => j !== i))} /></div>
-          </div>
-
           {/* One picker, addressed to whatever is missing. Two identical rows of ranks on screen at
               once made it easy to give the dealer a card meant for your own hand. */}
           {!finishing && (
             <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3">
               <RankPicker
                 label={
-                  upcard === null ? "1. Which card is the dealer showing?"
-                    : player.length === 0 ? '2. Your first card'
-                    : player.length === 1 ? '3. Your second card'
+                  player.length === 0 ? '1. Your first card'
+                    : player.length === 1 ? '2. Your second card'
+                    : upcard === null ? '3. What is the dealer showing?'
                     : 'Drew a card? Add it'
                 }
                 onPick={(r) => {
+                  // Your two cards first, then the dealer's, then anything you draw. The order
+                  // follows how a hand is actually described rather than how it is dealt.
+                  if (player.length < 2) { setPlayer((prev) => [...prev, r]); return; }
                   if (upcard === null) { setUpcard(r); return; }
-                  if (player.length >= 2) remember(doubled ? 'Double' : 'Hit');
+                  remember(doubled ? 'Double' : 'Hit');
                   setPlayer((prev) => [...prev, r]);
                 }}
                 remaining={remaining}
