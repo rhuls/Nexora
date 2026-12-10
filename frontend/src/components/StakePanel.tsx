@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, type BlackjackRules, type StakeResponse } from '../services/api';
+import { api, type BlackjackRules, type StakeAdvice, type StakeResponse } from '../services/api';
 
 const money = (v: number): string => `R${Math.round(v).toLocaleString()}`;
 const signedMoney = (v: number): string => (v >= 0 ? '+' : '−') + money(Math.abs(v));
@@ -13,7 +13,7 @@ const pct = (v: number, d = 3): string => `${(v * 100).toFixed(d)}%`;
  * shown on its own would read as a recommendation to bet it.
  */
 export function StakePanel({
-  rules, seen, bankroll, onBankrollChange, kellyFraction, onKellyFractionChange,
+  rules, seen, bankroll, onBankrollChange, kellyFraction, onKellyFractionChange, onAdvice, lastChange,
 }: {
   rules: BlackjackRules;
   seen: number[];
@@ -21,6 +21,10 @@ export function StakePanel({
   onBankrollChange: (v: number) => void;
   kellyFraction: number;
   onKellyFractionChange: (v: number) => void;
+  /** Lets the hand being entered start from the stake this panel recommends. */
+  onAdvice?: (advice: StakeAdvice) => void;
+  /** What the last settled hand did to the bankroll, so the movement is visible. */
+  lastChange?: number | null;
 }) {
   const [data, setData] = useState<StakeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,17 +39,35 @@ export function StakePanel({
   }, [rules, seen, bankroll, kellyFraction]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (data?.advice && onAdvice) onAdvice(data.advice); }, [data, onAdvice]);
 
   const advice = data?.advice;
   const betting = advice?.verdict === 'BET';
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Bankroll</p>
+          <p className="font-mono text-4xl font-black text-slate-100">{money(bankroll)}</p>
+        </div>
+        {lastChange !== null && lastChange !== undefined && lastChange !== 0 && (
+          <p
+            key={`${bankroll}-${lastChange}`}
+            className={`animate-[flash_900ms_ease-out] font-mono text-2xl font-bold ${lastChange > 0 ? 'text-emerald-300' : 'text-rose-300'}`}
+            aria-live="polite"
+          >
+            {signedMoney(lastChange)}
+          </p>
+        )}
+        <style>{`@keyframes flash { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }`}</style>
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Stake</h3>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-widest text-slate-500">
-            Bankroll
+            Set bankroll
             <input
               type="number"
               min={0}

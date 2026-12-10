@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiError, api,
   type BlackjackAction, type BlackjackDecision, type BlackjackRules,
-  type RecordedDecision, type StandOutcomes,
+  type RecordedDecision, type StakeAdvice, type StandOutcomes,
 } from '../services/api';
 import { ErrorBox } from './ui';
 import { StakePanel } from './StakePanel';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+/** Chips small enough to build a stake by tapping. Larger amounts are typed. */
+const CHIP_BUTTONS = [20, 50, 100, 200, 500, 1000];
 const card = (rank: number): string => RANKS[rank] ?? '?';
 const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 const signed = (v: number, d = 4): string => (v >= 0 ? '+' : '') + v.toFixed(d);
@@ -121,8 +123,18 @@ export function BlackjackAdvisor({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [handId, setHandId] = useState(1);
-  // What was actually put on this hand. Starts at nothing: a stake is a decision, not a default.
+  // What is going on this hand. It starts at whatever the edge supports, so the common case takes
+  // no typing; leaving it at zero is how you sit a hand out.
   const [stake, setStake] = useState(0);
+  const [stakeTouched, setStakeTouched] = useState(false);
+  const [advice, setAdvice] = useState<StakeAdvice | null>(null);
+  const [lastChange, setLastChange] = useState<number | null>(null);
+
+  // Fill the stake from the advice once, per hand, until the player overrides it.
+  useEffect(() => {
+    if (!advice || stakeTouched) return;
+    setStake(Math.min(advice.stake, bankroll));
+  }, [advice, stakeTouched, bankroll]);
 
   // Nothing may be picked that the shoe no longer holds.
   const remaining = useMemo(() => {
@@ -222,6 +234,7 @@ export function BlackjackAdvisor({
         : reported === 'win' ? (natural ? stake * rules.blackjackPays : atRisk)
           : -atRisk;
     if (stake > 0) onBankrollChange(Math.max(0, bankroll + moneyNet));
+    setLastChange(stake > 0 ? moneyNet : null);
 
     onHandRecorded({
       id: handId,
@@ -240,6 +253,9 @@ export function BlackjackAdvisor({
 
     setSeen((s) => [...s, ...player, ...(dealerFinal.length >= 2 ? dealerFinal : [upcard!])]);
     setHandId((n) => n + 1);
+    const moneyNote = stake > 0
+      ? `${reported === 'win' ? 'Won' : reported === 'lose' ? 'Lost' : 'Pushed'} on R${stake.toLocaleString()} \u2014 bankroll ${moneyNet >= 0 ? 'up' : 'down'} R${Math.abs(Math.round(moneyNet)).toLocaleString()}.`
+      : 'Nothing was staked, so the bankroll is unchanged.';
     setNote(
       dealerFinal.length < 2
         ? 'Result kept for this session. Add the dealer’s final cards next time and the hand also joins the observation record, which is what the model is judged against.'
@@ -249,6 +265,7 @@ export function BlackjackAdvisor({
     );
     reset();
     setStake(0);
+    setStakeTouched(false);
     setBusy(false);
   };
 
@@ -265,6 +282,8 @@ export function BlackjackAdvisor({
         onBankrollChange={onBankrollChange}
         kellyFraction={kellyFraction}
         onKellyFractionChange={onKellyFractionChange}
+        onAdvice={setAdvice}
+        lastChange={lastChange}
       />
 
       <section className="rounded-xl border border-emerald-900/50 bg-[radial-gradient(ellipse_at_top,_rgba(5,150,105,0.14),_transparent_60%)] bg-slate-900/70 p-4" aria-label="Enter the hand">
@@ -314,18 +333,51 @@ export function BlackjackAdvisor({
 
           {error && <ErrorBox message={error} />}
 
-          <label className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-slate-500">
-            You put on
-            <input
-              type="number"
-              min={0}
-              step={20}
-              value={stake}
-              onChange={(e) => setStake(Math.max(0, Number(e.target.value)))}
-              className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-sm text-slate-200"
-            />
-            <span className="normal-case tracking-normal text-slate-600">0 means you sat this one out</span>
-          </label>
+          <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">You put on</span>
+              <input
+                type="number"
+                min={0}
+                step={20}
+                value={stake}
+                onChange={(e) => { setStakeTouched(true); setStake(Math.max(0, Number(e.target.value))); }}
+                className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-lg text-slate-100"
+              />
+              {advice && advice.stake > 0 && stake !== advice.stake && (
+                <button
+                  type="button"
+                  onClick={() => { setStakeTouched(true); setStake(Math.min(advice.stake, bankroll)); }}
+                  className="rounded-md border border-emerald-700 px-2 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
+                >
+                  use R{advice.stake.toLocaleString()}
+                </button>
+              )}
+              {stake > 0 && (
+                <button type="button" onClick={() => { setStakeTouched(true); setStake(0); }} className="text-[11px] text-slate-500 hover:text-rose-300">
+                  sit out
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {CHIP_BUTTONS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  disabled={stake + chip > bankroll}
+                  onClick={() => { setStakeTouched(true); setStake((v) => v + chip); }}
+                  className="rounded-md border border-slate-700 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-emerald-500 hover:text-emerald-300 disabled:opacity-30"
+                >
+                  +{chip.toLocaleString()}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              {stake === 0
+                ? 'Nothing on: this hand will not move the bankroll.'
+                : `R${stake.toLocaleString()} on. A win returns R${stake.toLocaleString()}, a loss costs it.`}
+            </p>
+          </div>
 
           {!finishing ? (
             <div className="flex flex-wrap items-center gap-2">
