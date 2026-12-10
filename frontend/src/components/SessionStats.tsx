@@ -3,6 +3,7 @@ import { TokenPrompt } from './TokenPrompt';
 import type { PlayedHand } from './BlackjackAdvisor';
 
 const signed = (v: number, d = 2): string => (v >= 0 ? '+' : '') + v.toFixed(d);
+const money = (v: number): string => (v >= 0 ? '+' : '−') + `R${Math.abs(Math.round(v)).toLocaleString()}`;
 
 /**
  * This session, with what the player controls kept apart from what they do not.
@@ -21,6 +22,9 @@ export function SessionStats({ history }: { history: PlayedHand[] }) {
   const recorded = history.filter((h) => h.recorded === 'yes').length;
   const needsToken = history.some((h) => h.recorded === 'unauthorised');
   const mismatched = history.filter((h) => h.computed !== null && h.computed !== h.reported).length;
+  const staked = history.reduce((sum, h) => sum + h.stake, 0);
+  const moneyNet = history.reduce((sum, h) => sum + h.moneyNet, 0);
+  const betHands = history.filter((h) => h.stake > 0).length;
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -36,6 +40,9 @@ export function SessionStats({ history }: { history: PlayedHand[] }) {
             <Stat label="Decisions logged" value={String(decisions)} />
             <Stat label="Took the advice" value={decisions === 0 ? '—' : `${((followed / decisions) * 100).toFixed(0)}%`} />
             <Stat label="Net reported" value={signed(won - lost)} tone={won > lost ? 'good' : won < lost ? 'bad' : undefined} />
+            <Stat label="Hands you bet" value={`${betHands} of ${hands}`} />
+            <Stat label="Total staked" value={`R${staked.toLocaleString()}`} />
+            <Stat label="Money" value={money(moneyNet)} tone={moneyNet > 0 ? 'good' : moneyNet < 0 ? 'bad' : undefined} />
           </dl>
           <p className="mt-3 text-[11px] text-slate-500">
             A session that loses is not evidence the advice was wrong, and one that wins is not evidence it was right.

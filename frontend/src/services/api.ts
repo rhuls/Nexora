@@ -291,6 +291,32 @@ export interface BlackjackRules {
   peek: boolean;
 }
 
+export interface StakeAdvice {
+  edge: number;
+  variance: number;
+  fullKelly: number;
+  appliedFraction: number;
+  rawStake: number;
+  stake: number;
+  chips: number[];
+  minimum: number;
+  canCoverMinimum: boolean;
+  minimumBetExpectation: number;
+  verdict: 'BET' | 'SIT_OUT';
+  reason: string;
+}
+
+export interface StakeResponse {
+  rules: BlackjackRules;
+  seenCards: number;
+  count: { running: number; true: number };
+  chips: number[];
+  minimum: number;
+  advice: StakeAdvice;
+  bankrollForMinimumBet: number | null;
+  riskOfRuin: number;
+}
+
 export interface StandOutcomes {
   win: number;
   push: number;
@@ -530,6 +556,8 @@ export const api = {
     dealerFinalCards: number[]; playerFinalCards: number[]; stake: number; surrendered: boolean;
     split?: boolean; cardsDrawn?: number; decisions?: RecordedDecision[];
   }) => request<{ recorded: number; dealerOutcome: number; dealerDistribution: number[] }>('/blackjack/observations', { method: 'POST', body: JSON.stringify(body) }),
+  blackjackStake: (rules: BlackjackRules, seen: number[], bankroll: number, kellyFraction: number) =>
+    request<StakeResponse>(`/blackjack/stake${qs({ ...(rules as unknown as Record<string, string | number>), seen: seen.join(''), bankroll, kellyFraction })}`),
   modelIntelligence: (rules: BlackjackRules) =>
     request<ModelIntelligence>(`/blackjack/model/intelligence${qs(rules as unknown as Record<string, string | number>)}`),
   trainerDraw: (body: { rules: BlackjackRules; seen: number[]; count: number }) =>

@@ -29,6 +29,15 @@ export function BlackjackPage() {
   const [simBusy, setSimBusy] = useState(false);
   const [rounds, setRounds] = useState(100000);
   const [history, setHistory] = useState<PlayedHand[]>([]);
+  // The bankroll is the one thing here with real money behind it, so it survives a reload.
+  const [bankroll, setBankroll] = useState<number>(() => {
+    try { return Number(localStorage.getItem('nexora.blackjack.bankroll')) || 0; } catch { return 0; }
+  });
+  const [kellyFraction, setKellyFraction] = useState<number>(() => {
+    try { return Number(localStorage.getItem('nexora.blackjack.kelly')) || 0.5; } catch { return 0.5; }
+  });
+  useEffect(() => { try { localStorage.setItem('nexora.blackjack.bankroll', String(bankroll)); } catch { /* storage blocked */ } }, [bankroll]);
+  useEffect(() => { try { localStorage.setItem('nexora.blackjack.kelly', String(kellyFraction)); } catch { /* storage blocked */ } }, [kellyFraction]);
 
   // Newest first, and capped: the record that matters lives in the database, not in this tab.
   const onHandRecorded = useCallback((played: PlayedHand) => {
@@ -60,7 +69,14 @@ export function BlackjackPage() {
         </p>
       </div>
 
-      <BlackjackAdvisor rules={rules} onHandRecorded={onHandRecorded} />
+      <BlackjackAdvisor
+        rules={rules}
+        onHandRecorded={onHandRecorded}
+        bankroll={bankroll}
+        onBankrollChange={setBankroll}
+        kellyFraction={kellyFraction}
+        onKellyFractionChange={setKellyFraction}
+      />
 
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <SessionStats history={history} />

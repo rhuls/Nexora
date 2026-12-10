@@ -5,6 +5,7 @@ import { BlackjackService } from '../services/blackjack.service.js';
 import { BlackjackIntelligenceService, ObservationRejected } from '../services/blackjack-intelligence.service.js';
 import { DEFAULT_RULES, HandSchema, RulesSchema } from '../blackjack/types.js';
 import { chooseTarget, deal, dealerPlay, isLive, isNatural, legalActions, remainingComposition, runningCount, settleHand, trueCount } from '../blackjack/trainer.js';
+import { CHIPS, TABLE_MINIMUM, adviseStake, bankrollForMinimumBet, riskOfRuin } from '../blackjack/staking.js';
 import { ErrorResponseSchema } from '../types/api.js';
 
 const Json = z.record(z.string(), z.unknown());
@@ -291,6 +292,37 @@ export function blackjackRoutes(prisma?: import('@prisma/client').PrismaClient) 
           }
           throw error;
         }
+      },
+    });
+
+    r.get('/blackjack/stake', {
+      schema: {
+        tags: ['blackjack'],
+        summary: 'What to stake on the shoe as it stands, and whether to bet at all',
+        description: 'Both answers come back together: the stake Kelly supports at this edge, and whether the edge justifies playing. A negative edge returns a stake of zero and the expected loss of a minimum bet, because no stake improves on not playing.',
+        querystring: RulesSchema.extend({
+          seen: z.string().max(1200).optional(),
+          bankroll: z.coerce.number().min(0).max(100_000_000).default(0),
+          kellyFraction: z.coerce.number().min(0).max(1).default(0.5),
+        }),
+        response: { 200: Json },
+      },
+      handler: async (req) => {
+        const { seen: rawSeen, bankroll, kellyFraction, ...rules } = req.query;
+        const seen = rawSeen ? [...rawSeen].map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 9) : [];
+        const { playerEV: edge } = service.edge(rules, seen);
+        const advice = adviseStake({ bankroll, edge, kellyFraction });
+        return {
+          rules,
+          seenCards: seen.length,
+          count: { running: runningCount(seen), true: trueCount(seen, rules.decks) },
+          chips: CHIPS,
+          minimum: TABLE_MINIMUM,
+          advice,
+          // What it would take for the table minimum to stop being more than this edge supports.
+          bankrollForMinimumBet: bankrollForMinimumBet({ edge, kellyFraction }),
+          riskOfRuin: riskOfRuin({ bankroll, stake: advice.stake || TABLE_MINIMUM, edge }),
+        };
       },
     });
 

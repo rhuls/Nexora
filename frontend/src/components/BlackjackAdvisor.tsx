@@ -5,6 +5,7 @@ import {
   type RecordedDecision, type StandOutcomes,
 } from '../services/api';
 import { ErrorBox } from './ui';
+import { StakePanel } from './StakePanel';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
 const card = (rank: number): string => RANKS[rank] ?? '?';
@@ -26,6 +27,9 @@ export type Reported = 'win' | 'lose' | 'push';
 
 export interface PlayedHand {
   id: number;
+  /** Money actually put on this hand, and what it returned. */
+  stake: number;
+  moneyNet: number;
   playerCards: number[];
   dealerUpcard: number;
   playerFinal: number[];
@@ -95,8 +99,15 @@ function Chips({ cards, onRemove }: { cards: number[]; onRemove?: (index: number
 }
 
 export function BlackjackAdvisor({
-  rules, onHandRecorded,
-}: { rules: BlackjackRules; onHandRecorded: (hand: PlayedHand) => void }) {
+  rules, onHandRecorded, bankroll, onBankrollChange, kellyFraction, onKellyFractionChange,
+}: {
+  rules: BlackjackRules;
+  onHandRecorded: (hand: PlayedHand) => void;
+  bankroll: number;
+  onBankrollChange: (v: number) => void;
+  kellyFraction: number;
+  onKellyFractionChange: (v: number) => void;
+}) {
   // Cards gone from the shoe in earlier hands, so the count and the odds are the real ones.
   const [seen, setSeen] = useState<number[]>([]);
   const [player, setPlayer] = useState<number[]>([]);
@@ -110,6 +121,8 @@ export function BlackjackAdvisor({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [handId, setHandId] = useState(1);
+  // What was actually put on this hand. Starts at nothing: a stake is a decision, not a default.
+  const [stake, setStake] = useState(0);
 
   // Nothing may be picked that the shoe no longer holds.
   const remaining = useMemo(() => {
@@ -199,8 +212,21 @@ export function BlackjackAdvisor({
       }
     }
 
+    // A push returns the stake. A win on a natural pays the table rate; otherwise a win pays the
+    // stake, doubled if the hand was. A loss costs the stake, doubled likewise. A natural is two
+    // cards, so it can never also be a double.
+    const natural = player.length === 2 && handTotal(player).total === 21;
+    const atRisk = doubled ? stake * 2 : stake;
+    const moneyNet =
+      reported === 'push' ? 0
+        : reported === 'win' ? (natural ? stake * rules.blackjackPays : atRisk)
+          : -atRisk;
+    if (stake > 0) onBankrollChange(Math.max(0, bankroll + moneyNet));
+
     onHandRecorded({
       id: handId,
+      stake,
+      moneyNet,
       playerCards: opening,
       dealerUpcard: upcard!,
       playerFinal: [...player],
@@ -222,6 +248,7 @@ export function BlackjackAdvisor({
           : null,
     );
     reset();
+    setStake(0);
     setBusy(false);
   };
 
@@ -230,6 +257,16 @@ export function BlackjackAdvisor({
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[1.25fr_1fr]">
+      <div className="space-y-4">
+      <StakePanel
+        rules={rules}
+        seen={seen}
+        bankroll={bankroll}
+        onBankrollChange={onBankrollChange}
+        kellyFraction={kellyFraction}
+        onKellyFractionChange={onKellyFractionChange}
+      />
+
       <section className="rounded-xl border border-emerald-900/50 bg-[radial-gradient(ellipse_at_top,_rgba(5,150,105,0.14),_transparent_60%)] bg-slate-900/70 p-4" aria-label="Enter the hand">
         <div className="space-y-5">
           <div>
@@ -276,6 +313,19 @@ export function BlackjackAdvisor({
           )}
 
           {error && <ErrorBox message={error} />}
+
+          <label className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-slate-500">
+            You put on
+            <input
+              type="number"
+              min={0}
+              step={20}
+              value={stake}
+              onChange={(e) => setStake(Math.max(0, Number(e.target.value)))}
+              className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-sm text-slate-200"
+            />
+            <span className="normal-case tracking-normal text-slate-600">0 means you sat this one out</span>
+          </label>
 
           {!finishing ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -352,6 +402,7 @@ export function BlackjackAdvisor({
           </div>
         </div>
       </section>
+      </div>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4" aria-label="Advice" aria-live="polite">
         <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">What to do</h3>

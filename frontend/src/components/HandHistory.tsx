@@ -53,6 +53,11 @@ export function HandHistory({ history }: { history: PlayedHand[] }) {
                       : 'no — the dealer’s final cards were not entered'}
                   </Fact>
                   <Fact label="Dealer">{cards(h.dealerFinal)}</Fact>
+                  <Fact label="Money">
+                    {h.stake > 0
+                      ? `R${h.stake.toLocaleString()} on, ${h.moneyNet >= 0 ? '+' : '−'}R${Math.abs(Math.round(h.moneyNet)).toLocaleString()}`
+                      : 'sat this one out'}
+                  </Fact>
                 </div>
 
                 {h.decisions.length > 0 && (
