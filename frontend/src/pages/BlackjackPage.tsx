@@ -59,13 +59,11 @@ export function BlackjackPage() {
   const upLabel = useMemo(() => (chart.data ? chart.data.upcards : [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]), [chart.data]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Blackjack</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-400">
-          Enter the hand you are holding and what the dealer shows. It tells you what to play and why, solved from the
-          cards still in the shoe rather than looked up in a chart. Tell it how the hand went and it keeps the advice
-          beside the result, so the model is judged on what it said rather than on whether a hand was won.
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h1 className="text-xl font-bold">Blackjack</h1>
+        <p className="text-sm text-slate-500">
+          Your cards, the dealer&rsquo;s, and what to play &mdash; solved from the shoe, not a chart.
         </p>
       </div>
 

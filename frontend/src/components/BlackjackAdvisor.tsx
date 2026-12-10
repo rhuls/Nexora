@@ -289,62 +289,68 @@ export function BlackjackAdvisor({
         />
 
         <section className="rounded-xl border border-emerald-900/50 bg-[radial-gradient(ellipse_at_top,_rgba(5,150,105,0.14),_transparent_60%)] bg-slate-900/70 p-4" aria-label="Enter the hand">
-          <div className="space-y-5">
+          <div className="space-y-3">
             {/* The wager, before the cards. */}
-            <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">Wager</span>
-                <span className="font-mono text-xl text-slate-500">R</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={20}
-                  value={wager}
-                  onChange={(e) => { setWagerTouched(true); setWager(Math.max(0, Number(e.target.value))); }}
-                  className="w-32 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xl text-slate-100"
-                  aria-label="Wager on this hand"
-                />
-                {WAGER_BUTTONS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => { setWagerTouched(true); setWager((v) => v + chip); }}
-                    className="rounded-md border border-slate-700 px-2 py-1 font-mono text-xs text-slate-300 hover:border-emerald-500 hover:text-emerald-300"
-                  >
-                    +{chip.toLocaleString()}
-                  </button>
-                ))}
-                {wager > 0 && (
-                  <button type="button" onClick={() => { setWagerTouched(true); setWager(0); }} className="text-[11px] text-slate-500 hover:text-rose-300">clear</button>
-                )}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2">
+              <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">Wager R</span>
+              <input
+                type="number"
+                min={0}
+                step={20}
+                value={wager}
+                onChange={(e) => { setWagerTouched(true); setWager(Math.max(0, Number(e.target.value))); }}
+                className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-lg text-slate-100"
+                aria-label="Wager on this hand"
+              />
+              {WAGER_BUTTONS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => { setWagerTouched(true); setWager((v) => v + chip); }}
+                  className="rounded-md border border-slate-700 px-2 py-0.5 font-mono text-xs text-slate-300 hover:border-emerald-500 hover:text-emerald-300"
+                >
+                  +{chip.toLocaleString()}
+                </button>
+              ))}
+              {wager > 0 && (
+                <button type="button" onClick={() => { setWagerTouched(true); setWager(0); }} className="text-[11px] text-slate-500 hover:text-rose-300">clear</button>
+              )}
+              <span className="ml-auto text-[11px] text-slate-600">
+                {settled ? 'change it and the bankroll corrects itself' : advice && advice.stake > 0 ? `edge supports ${money(advice.stake)}` : 'edge supports nothing here'}
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                  Your hand {player.length > 0 && <span className="ml-1 font-mono text-sm text-slate-200">{mine.total}{mine.soft ? ' soft' : ''}{playerBust ? ' bust' : ''}</span>}
+                </p>
+                <div className="mt-1.5"><Chips cards={player} onRemove={(i) => setPlayer((p) => p.filter((_, j) => j !== i))} /></div>
               </div>
-              <p className="mt-1.5 text-[11px] text-slate-500">
-                {settled
-                  ? 'Change this and the bankroll corrects itself — useful if you doubled or split.'
-                  : advice && advice.stake > 0
-                    ? `The edge supports ${money(advice.stake)} here.`
-                    : 'The shoe is against you right now, so nothing is the sized bet.'}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-                Your hand {player.length > 0 && <span className="ml-1 font-mono text-sm text-slate-200">{mine.total}{mine.soft ? ' soft' : ''}{playerBust ? ' bust' : ''}</span>}
-              </p>
-              <div className="mt-1.5"><Chips cards={player} onRemove={(i) => setPlayer((p) => p.filter((_, j) => j !== i))} /></div>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-                Dealer {dealer.length > 0 && <span className="ml-1 font-mono text-sm text-slate-200">{theirs.total}{theirs.total > 21 ? ' bust' : dealer.length === 1 ? ' showing' : ''}</span>}
-              </p>
-              <div className="mt-1.5"><Chips cards={dealer} onRemove={(i) => setDealer((d) => d.filter((_, j) => j !== i))} /></div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                  Dealer {dealer.length > 0 && <span className="ml-1 font-mono text-sm text-slate-200">{theirs.total}{theirs.total > 21 ? ' bust' : dealer.length === 1 ? ' showing' : ''}</span>}
+                </p>
+                <div className="mt-1.5"><Chips cards={dealer} onRemove={(i) => setDealer((d) => d.filter((_, j) => j !== i))} /></div>
+              </div>
             </div>
 
             {error && <ErrorBox message={error} />}
 
             {!settled ? (
               <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3">
+                {analysis && (
+                  <div data-testid="verdict" className="mb-3 flex flex-wrap items-baseline gap-x-3 rounded-md bg-emerald-500/10 px-3 py-2">
+                    <span className="text-[10px] uppercase tracking-widest text-emerald-300/70">Play</span>
+                    <span className="font-mono text-2xl font-black text-emerald-300">{ACTION_LABEL[analysis.best.action].toUpperCase()}</span>
+                    <span className="text-[11px] text-emerald-200/70">
+                      on {analysis.total}{analysis.soft ? ' soft' : ''} against {card(dealer[0])}
+                    </span>
+                    <span className="ml-auto font-mono text-[11px] text-emerald-200/70">
+                      win {pct(analysis.standOutcomes.win)} if you stand
+                    </span>
+                  </div>
+                )}
                 {openingIn && (
                   <div className="mb-2 flex items-center gap-2">
                     <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">Card goes to</span>
@@ -386,24 +392,18 @@ export function BlackjackAdvisor({
       </div>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4" aria-label="Advice" aria-live="polite">
-        <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">What to do</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">The numbers behind it</h3>
         {settled ? (
           <p className="mt-3 text-sm text-slate-500">Hand complete. Start the next one and the advice comes back.</p>
         ) : !openingIn ? (
           <p className="mt-3 text-sm text-slate-500">
-            Put your wager on, then your two cards and what the dealer is showing. Everything here is solved from the
-            cards still in the shoe, not looked up in a chart.
+            Put your wager on, then your two cards and what the dealer is showing. The play appears beside the cards;
+            the working is here.
           </p>
         ) : !analysis ? (
           <p className="mt-3 text-sm text-slate-500">Solving…</p>
         ) : (
           <div className="mt-3 space-y-4">
-            <div className="rounded-lg bg-emerald-500/10 p-3 text-center">
-              <p className="text-[10px] uppercase tracking-widest text-emerald-300/70">Play</p>
-              <p className="font-mono text-3xl font-black text-emerald-300">{ACTION_LABEL[analysis.best.action].toUpperCase()}</p>
-              <p className="mt-1 text-[11px] text-emerald-200/70">on {analysis.total}{analysis.soft ? ' soft' : ''} against {card(dealer[0])}</p>
-            </div>
-
             <div className="grid grid-cols-3 gap-2 text-center">
               {([['Win', analysis.standOutcomes.win, 'text-emerald-300'], ['Push', analysis.standOutcomes.push, 'text-slate-300'], ['Lose', analysis.standOutcomes.lose, 'text-rose-300']] as const).map(([label, value, tone]) => (
                 <div key={label} className="rounded-lg bg-slate-950/60 p-2">
