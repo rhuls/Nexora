@@ -67,7 +67,7 @@ export function StakePanel({
               <span className={`font-mono ${advice.edge > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{pct(advice.edge)}</span>
               <span className="text-slate-500"> · sized bet </span>
               <span className={`font-mono font-semibold ${betting ? 'text-emerald-300' : 'text-amber-300'}`}>
-                {betting ? money(advice.stake) : 'sit out'}
+                {betting ? money(advice.stake) : `${money(advice.minimum)} minimum`}
               </span>
             </>
           ) : (

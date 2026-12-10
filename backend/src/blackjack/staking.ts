@@ -9,7 +9,7 @@
 // and every function here reports it rather than rounding it up to the table minimum.
 
 /** The chips available, smallest first. The smallest is also the table minimum. */
-export const CHIPS: readonly number[] = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000];
+export const CHIPS: readonly number[] = [20, 100, 500, 2000, 10000];
 
 export const TABLE_MINIMUM = CHIPS[0];
 

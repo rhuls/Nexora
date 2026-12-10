@@ -6,17 +6,17 @@ import {
 
 describe('paying a stake in chips', () => {
   it('rounds down to what the chips can actually make', () => {
-    expect(largestPayableAtMost(99)).toBe(90);
+    expect(largestPayableAtMost(99)).toBe(80);
     expect(largestPayableAtMost(20)).toBe(20);
-    expect(largestPayableAtMost(1234)).toBe(1230);
+    expect(largestPayableAtMost(1234)).toBe(1220);
   });
 
-  it('cannot make thirty from a twenty and a fifty, and does not pretend to', () => {
-    // Twenty and fifty reach every multiple of ten from forty up, and twenty itself. Not thirty.
+  it('reaches every multiple of twenty and nothing in between', () => {
+    // The twenty is the only chip under a hundred, so it alone sets the step. Thirty is not payable.
     expect(largestPayableAtMost(30)).toBe(20);
     expect(chipsFor(30)).toEqual([]);
     expect(chipsFor(40)).toEqual([20, 20]);
-    expect(chipsFor(70)).toEqual([50, 20]);
+    expect(chipsFor(120)).toEqual([100, 20]);
   });
 
   it('never returns a stake below the table minimum', () => {
@@ -26,7 +26,7 @@ describe('paying a stake in chips', () => {
   });
 
   it('breaks an amount into chips that add back up to it', () => {
-    for (const amount of [20, 70, 350, 1230, 200000]) {
+    for (const amount of [20, 120, 360, 1240, 200000]) {
       const chips = chipsFor(amount);
       expect(chips.reduce((a, b) => a + b, 0)).toBe(amount);
       for (const chip of chips) expect(CHIPS).toContain(chip);

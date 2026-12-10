@@ -13,7 +13,7 @@ const cardList = (cards: readonly number[]): string => cards.map(card).join(' ')
 const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 const signed = (v: number, d = 4): string => (v >= 0 ? '+' : '') + v.toFixed(d);
 const money = (v: number): string => `R${Math.round(Math.abs(v)).toLocaleString()}`;
-const WAGER_BUTTONS = [20, 50, 100, 200, 500, 1000];
+const WAGER_BUTTONS = [20, 100, 500, 2000, 10000];
 
 /** Display only; every figure the advice rests on is solved on the server. */
 function handTotal(cards: readonly number[]): { total: number; soft: boolean } {
@@ -173,11 +173,22 @@ export function BlackjackAdvisor({
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  // The wager starts at what the edge supports and is yours to change at any point.
+  // What the app puts on by itself. Kelly's answer to a shoe that is against you is to stake
+  // nothing, which is true but unplayable: you cannot be dealt a hand without a bet on it. So the
+  // sized bet is used when the edge supports one, and the table minimum otherwise — the smallest
+  // bet that keeps you at the table. Either way it is capped at what the bankroll can pay in chips.
+  const autoWager = useMemo(() => {
+    if (!advice) return 0;
+    const affordable = Math.floor(bankroll / advice.minimum) * advice.minimum;
+    const sized = advice.stake > 0 ? advice.stake : advice.minimum;
+    return Math.max(0, Math.min(sized, affordable));
+  }, [advice, bankroll]);
+
+  // It stays automatic until you change it, and the auto button hands control back.
   useEffect(() => {
-    if (!advice || wagerTouched) return;
-    setWager(Math.min(advice.stake, bankroll));
-  }, [advice, wagerTouched, bankroll]);
+    if (wagerTouched) return;
+    setWager(autoWager);
+  }, [autoWager, wagerTouched]);
 
   // Settling moves the money. Changing the wager afterwards corrects what was applied rather than
   // adding to it, so a hand can be fixed up without the bankroll drifting.
@@ -306,17 +317,35 @@ export function BlackjackAdvisor({
                 <button
                   key={chip}
                   type="button"
-                  onClick={() => { setWagerTouched(true); setWager((v) => v + chip); }}
-                  className="rounded-md border border-slate-700 px-2 py-0.5 font-mono text-xs text-slate-300 hover:border-emerald-500 hover:text-emerald-300"
+                  disabled={chip > bankroll}
+                  onClick={() => { setWagerTouched(true); setWager(chip); }}
+                  className={`rounded-md border px-2 py-0.5 font-mono text-xs disabled:cursor-not-allowed disabled:opacity-30 ${
+                    wager === chip ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 text-slate-300 hover:border-emerald-500 hover:text-emerald-300'
+                  }`}
                 >
-                  +{chip.toLocaleString()}
+                  {chip.toLocaleString()}
                 </button>
               ))}
-              {wager > 0 && (
-                <button type="button" onClick={() => { setWagerTouched(true); setWager(0); }} className="text-[11px] text-slate-500 hover:text-rose-300">clear</button>
+              {wagerTouched && (
+                <button
+                  type="button"
+                  onClick={() => setWagerTouched(false)}
+                  title="Go back to the bet the count supports"
+                  className="rounded-md border border-sky-700 px-2 py-0.5 font-mono text-xs text-sky-300 hover:border-sky-400"
+                >
+                  auto
+                </button>
               )}
               <span className="ml-auto text-[11px] text-slate-600">
-                {settled ? 'change it and the bankroll corrects itself' : advice && advice.stake > 0 ? `edge supports ${money(advice.stake)}` : 'edge supports nothing here'}
+                {settled
+                  ? 'change it and the bankroll corrects itself'
+                  : !advice
+                    ? ''
+                    : advice.stake > 0
+                      ? `auto: ${money(advice.stake)}, what the count supports`
+                      : autoWager > 0
+                        ? 'auto: table minimum — the count supports nothing more'
+                        : 'bankroll cannot cover the minimum'}
               </span>
             </div>
 
