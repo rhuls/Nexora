@@ -26,7 +26,8 @@ export function HandHistory({ history }: { history: PlayedHand[] }) {
             >
               <span className="font-mono text-[11px] text-slate-600">#{h.id}</span>
               <span className="truncate text-sm text-slate-300">
-                <span className="font-mono">{cards(h.playerFinal)}</span>
+                <span className="font-mono">{h.splitHands ? h.splitHands.map(cards).join('  |  ') : cards(h.playerFinal)}</span>
+                {h.splitHands && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300">split</span>}
                 <span className="mx-2 text-slate-600">vs</span>
                 <span className="font-mono">{card(h.dealerUpcard)}</span>
                 {h.dealerFinal.length > 0 && <span className="ml-3 text-slate-500">dealer {cards(h.dealerFinal)}</span>}
@@ -53,9 +54,14 @@ export function HandHistory({ history }: { history: PlayedHand[] }) {
                       : 'no — the dealer’s final cards were not entered'}
                   </Fact>
                   <Fact label="Dealer">{cards(h.dealerFinal)}</Fact>
+                  {h.splitHands && (
+                    <Fact label="Hands after the split">
+                      {h.splitHands.map((hand, i) => `hand ${i + 1}: ${cards(hand)}`).join(' · ')}
+                    </Fact>
+                  )}
                   <Fact label="Money">
                     {h.wager > 0
-                      ? `R${h.wager.toLocaleString()} on, ${h.moneyNet >= 0 ? '+' : '−'}R${Math.abs(Math.round(h.moneyNet)).toLocaleString()}`
+                      ? `R${h.wager.toLocaleString()}${h.splitHands ? ' at risk across both hands' : ' on'}, ${h.moneyNet >= 0 ? '+' : '−'}R${Math.abs(Math.round(h.moneyNet)).toLocaleString()}`
                       : 'sat this one out'}
                   </Fact>
                 </div>
