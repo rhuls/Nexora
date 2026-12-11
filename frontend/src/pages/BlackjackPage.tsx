@@ -41,7 +41,15 @@ export function BlackjackPage() {
 
   // Newest first, and capped: the record that matters lives in the database, not in this tab.
   const onHandRecorded = useCallback((played: PlayedHand) => {
-    setHistory((h) => [...h, played].slice(-200));
+    // A hand can be settled, undone and settled again. Replace rather than append, so the session
+    // holds one entry per hand showing how it actually ended, not how it was first called.
+    setHistory((h) => {
+      const i = h.findIndex((p) => p.id === played.id);
+      if (i === -1) return [...h, played].slice(-200);
+      const next = [...h];
+      next[i] = played;
+      return next;
+    });
   }, []);
 
   const chart = useApi(() => api.blackjackStrategy(rules), [rules]);

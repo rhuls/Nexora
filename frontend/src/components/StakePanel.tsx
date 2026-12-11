@@ -28,6 +28,13 @@ export function StakePanel({
   const [data, setData] = useState<StakeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false);
+  const [amount, setAmount] = useState(0);
+
+  // Out of money is not a state to be stuck in: the cash row opens itself so there is something to
+  // do about it, and it stays open until there is a bankroll again.
+  const broke = bankroll <= 0;
+  const showCash = cashOpen || broke;
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +82,14 @@ export function StakePanel({
           )}
           <button
             type="button"
+            onClick={() => setCashOpen((v) => !v)}
+            aria-expanded={showCash}
+            className="ml-3 text-sky-400 underline-offset-2 hover:text-sky-300 hover:underline"
+          >
+            cash
+          </button>
+          <button
+            type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             className="ml-3 text-slate-500 underline-offset-2 hover:text-slate-300 hover:underline"
@@ -83,6 +98,55 @@ export function StakePanel({
           </button>
         </p>
       </div>
+
+      {showCash && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-2">
+          <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">Cash R</span>
+          <input
+            type="number"
+            min={0}
+            step={20}
+            value={amount}
+            onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
+            aria-label="Amount to add or take out"
+            className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-base text-slate-100"
+          />
+          {[100, 500, 2000, 10000].map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setAmount((a) => a + c)}
+              className="rounded-md border border-slate-700 px-2 py-0.5 font-mono text-xs text-slate-300 hover:border-sky-500 hover:text-sky-300"
+            >
+              +{c.toLocaleString()}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={amount <= 0}
+            onClick={() => { onBankrollChange(bankroll + amount); setAmount(0); }}
+            className="rounded-md bg-sky-500 px-3 py-1 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            disabled={amount <= 0 || amount > bankroll}
+            onClick={() => { onBankrollChange(Math.max(0, bankroll - amount)); setAmount(0); }}
+            className="rounded-md border border-slate-600 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-rose-500 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            Cash out
+          </button>
+          {bankroll > 0 && (
+            <button type="button" onClick={() => setAmount(bankroll)} className="text-[11px] text-slate-500 hover:text-slate-300">
+              all
+            </button>
+          )}
+          <span className="ml-auto text-[11px] text-slate-600">
+            {broke ? 'You are out — add cash to keep playing.' : 'Add what you brought, or take winnings off the table.'}
+          </span>
+        </div>
+      )}
 
       {open && (
         <div className="mt-3 border-t border-slate-800 pt-3">
