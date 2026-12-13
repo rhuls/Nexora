@@ -126,7 +126,7 @@ export function BlackjackAdvisor({
   const [wager, setWager] = useState(0);
   const [wagerTouched, setWagerTouched] = useState(false);
   /** Where the next tapped card goes once both opening hands are in. */
-  const [target, setTarget] = useState<'me' | 'dealer'>('me');
+  const [target, setTarget] = useState<'me' | 'dealer' | 'table'>('me');
   /** Results you declared rather than worked out from the cards, one per hand. */
   const [manualOutcomes, setManualOutcomes] = useState<(Reported | null)[]>([null]);
   const [trail, setTrail] = useState<RecordedDecision[]>([]);
@@ -256,6 +256,7 @@ export function BlackjackAdvisor({
   };
 
   const addCard = (rank: number): void => {
+    if (target === 'table') { setSeen((sn) => [...sn, rank]); return; }
     if (!isSplit && hands[0].length < 2) { setHands([[...hands[0], rank]]); return; }
     if (dealer.length === 0) { setDealer([rank]); return; }
     if (target === 'dealer') { setDealer((d) => [...d, rank]); return; }
@@ -275,6 +276,8 @@ export function BlackjackAdvisor({
     setTarget('me');
   };
 
+  const undoTableCard = (): void => setSeen((sn) => sn.slice(0, -1));
+
   const declare = (i: number, result: Reported): void =>
     setManualOutcomes((m) => m.map((v, j) => (j === i ? result : v)));
 
@@ -287,7 +290,7 @@ export function BlackjackAdvisor({
     setDealer([]);
     setTrail([]);
     setAnalysis(null);
-    setTarget('me');
+    setTarget((t) => (t === 'table' ? 'table' : 'me'));
     setWagerTouched(false);
     setApplied(null);
     setHandId((n) => n + 1);
@@ -364,7 +367,8 @@ export function BlackjackAdvisor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled, handId, moneyNet]);
 
-  const prompt = !isSplit && hands[0].length === 0 ? '1. Your first card'
+  const prompt = target === 'table' ? `Cards the rest of the table got — ${seen.length} logged this shoe`
+    : !isSplit && hands[0].length === 0 ? '1. Your first card'
     : !isSplit && hands[0].length === 1 ? '2. Your second card'
       : dealer.length === 0 ? '3. What the dealer is showing'
         : target === 'dealer' ? 'Tap each card the dealer takes'
@@ -501,11 +505,32 @@ export function BlackjackAdvisor({
                     </span>
                   </div>
                 )}
-                {(hands[0].length >= 2 || isSplit) && (
-                  <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-slate-800 bg-slate-900/60 px-2 py-1.5">
+                <div className={`mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border px-2 py-1.5 ${target === 'table' ? 'border-sky-800 bg-sky-500/10' : 'border-slate-800 bg-slate-900/60'}`}>
+                  <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">Card to</span>
+                  {/* Everyone else's cards. Always reachable: they come out before you are dealt,
+                      while you play, and after you are done, and all of them move the count. */}
+                  <button
+                    type="button"
+                    onClick={() => setTarget((t) => (t === 'table' ? 'me' : 'table'))}
+                    className={`rounded-md px-3 py-1 text-xs font-semibold ${target === 'table' ? 'bg-sky-400 text-slate-950' : 'border border-sky-800 text-sky-300 hover:border-sky-500'}`}
+                  >
+                    Table
+                  </button>
+                  {target === 'table' && (
+                    <>
+                      <span className="text-[11px] text-sky-200/80">tap every card you see anyone else get</span>
+                      {seen.length > 0 && (
+                        <button type="button" onClick={undoTableCard} className="text-[11px] text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+                          undo last
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {(hands[0].length >= 2 || isSplit) && (
+                    <>
                     {dealer.length >= 1 && (
                       <>
-                        <span className="text-[11px] font-mono uppercase tracking-widest text-slate-500">Card to</span>
+                        <span className="mx-1 text-slate-700" aria-hidden="true">|</span>
                         {hands.map((_, i) => (
                           <button
                             key={i}
@@ -558,8 +583,9 @@ export function BlackjackAdvisor({
                       </>
                     )}
                     {isSplit && <span className="text-[11px] text-slate-600">each hand has its own result beside its cards</span>}
-                  </div>
-                )}
+                    </>
+                  )}
+                </div>
                 <RankPicker label={prompt} onPick={addCard} remaining={remaining} />
               </div>
             ) : (

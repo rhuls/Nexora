@@ -4,7 +4,7 @@ import { api, type BlackjackRules, type StakeAdvice, type StakeResponse } from '
 const money = (v: number): string =>
   Math.abs(v) > 0 && Math.abs(v) < 10 ? `R${v.toFixed(2)}` : `R${Math.round(v).toLocaleString()}`;
 const signedMoney = (v: number): string => (v >= 0 ? '+' : '−') + money(Math.abs(v));
-const pct = (v: number, d = 3): string => `${(v * 100).toFixed(d)}%`;
+const pct = (v: number, d = 3): string => `${v > 0 ? '+' : ''}${(v * 100).toFixed(d)}%`;
 
 /**
  * The bankroll, and what the shoe is worth betting.
@@ -45,7 +45,10 @@ export function StakePanel({
     }
   }, [rules, seen, bankroll, kellyFraction]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const t = setTimeout(() => { void load(); }, 250);
+    return () => clearTimeout(t);
+  }, [load]);
   useEffect(() => { if (data?.advice && onAdvice) onAdvice(data.advice); }, [data, onAdvice]);
 
   const advice = data?.advice;
@@ -76,6 +79,15 @@ export function StakePanel({
               <span className={`font-mono font-semibold ${betting ? 'text-emerald-300' : 'text-amber-300'}`}>
                 {betting ? money(advice.stake) : `${money(advice.minimum)} minimum`}
               </span>
+              {data && data.seenCards > 0 && (
+                <>
+                  <span className="text-slate-500"> · count </span>
+                  <span className={`font-mono font-semibold ${data.count.true >= 1 ? 'text-emerald-300' : data.count.true <= -1 ? 'text-rose-300' : 'text-slate-300'}`}>
+                    {(data.count.true >= 0 ? '+' : '') + data.count.true.toFixed(1)}
+                  </span>
+                  <span className="text-slate-600"> from {data.seenCards} cards</span>
+                </>
+              )}
             </>
           ) : (
             <span className="text-slate-500">{error ? 'edge unavailable' : 'solving…'}</span>
