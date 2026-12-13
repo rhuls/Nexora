@@ -5,6 +5,7 @@ import { HandHistory } from '../components/HandHistory';
 import { LiveModelPanel } from '../components/LiveModelPanel';
 import { ModelIntelligence } from '../components/ModelIntelligence';
 import { SessionStats } from '../components/SessionStats';
+import { DailyOutlook } from '../components/DailyOutlook';
 import { Card, ErrorBox, Loading, Unavailable, pct } from '../components/ui';
 import { useApi } from '../hooks/useApi';
 import { api, type BlackjackAction, type BlackjackDecision, type BlackjackRules, type BlackjackSimulation } from '../services/api';
@@ -86,6 +87,7 @@ export function BlackjackPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <SessionStats history={history} />
+        <DailyOutlook rules={rules} bankroll={bankroll} kellyFraction={kellyFraction} />
         <LiveModelPanel rules={rules} refreshKey={history.length} />
       </div>
 

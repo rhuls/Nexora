@@ -317,6 +317,28 @@ export interface StakeResponse {
   riskOfRuin: number;
 }
 
+export interface ProjectionBand {
+  trueCount: number;
+  frequency: number;
+  edge: number;
+  rounds: number;
+  bet: number;
+}
+
+export interface ProjectionResponse {
+  rules: BlackjackRules;
+  bankroll: number;
+  kellyFraction: number;
+  handsPerDay: number;
+  bands: ProjectionBand[];
+  averageBet: number;
+  perHand: { ev: number; sd: number };
+  daily: { expected: number; sd: number; profitableDayChance: number };
+  riskOfRuin: number;
+  daysToSignificance: number | null;
+  target: { daily: number; bankrollNeeded: number | null } | null;
+}
+
 export interface StandOutcomes {
   win: number;
   push: number;
@@ -558,6 +580,8 @@ export const api = {
   }) => request<{ recorded: number; dealerOutcome: number; dealerDistribution: number[] }>('/blackjack/observations', { method: 'POST', body: JSON.stringify(body) }),
   blackjackStake: (rules: BlackjackRules, seen: number[], bankroll: number, kellyFraction: number) =>
     request<StakeResponse>(`/blackjack/stake${qs({ ...(rules as unknown as Record<string, string | number>), seen: seen.join(''), bankroll, kellyFraction })}`),
+  blackjackProjection: (rules: BlackjackRules, bankroll: number, kellyFraction: number, handsPerDay: number, dailyTarget?: number) =>
+    request<ProjectionResponse>(`/blackjack/projection${qs({ ...(rules as unknown as Record<string, string | number>), bankroll, kellyFraction, handsPerDay, dailyTarget })}`),
   modelIntelligence: (rules: BlackjackRules) =>
     request<ModelIntelligence>(`/blackjack/model/intelligence${qs(rules as unknown as Record<string, string | number>)}`),
   trainerDraw: (body: { rules: BlackjackRules; seen: number[]; count: number }) =>

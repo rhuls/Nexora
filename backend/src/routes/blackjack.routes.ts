@@ -3,9 +3,10 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { BlackjackService } from '../services/blackjack.service.js';
 import { BlackjackIntelligenceService, ObservationRejected } from '../services/blackjack-intelligence.service.js';
-import { DEFAULT_RULES, HandSchema, RulesSchema } from '../blackjack/types.js';
+import { DEFAULT_RULES, HandSchema, RulesSchema, type Rules } from '../blackjack/types.js';
 import { chooseTarget, deal, dealerPlay, isLive, isNatural, legalActions, remainingComposition, runningCount, settleHand, trueCount } from '../blackjack/trainer.js';
 import { CHIPS, TABLE_MINIMUM, adviseStake, bankrollForMinimumBet, riskOfRuin } from '../blackjack/staking.js';
+import { bankrollForDaily, countBands, project, type CountBand } from '../blackjack/projection.js';
 import { ErrorResponseSchema } from '../types/api.js';
 
 const Json = z.record(z.string(), z.unknown());
@@ -322,6 +323,44 @@ export function blackjackRoutes(prisma?: import('@prisma/client').PrismaClient) 
           // What it would take for the table minimum to stop being more than this edge supports.
           bankrollForMinimumBet: bankrollForMinimumBet({ edge, kellyFraction }),
           riskOfRuin: riskOfRuin({ bankroll, stake: advice.stake || TABLE_MINIMUM, edge }),
+        };
+      },
+    });
+
+    // Measuring how often each true count comes up means dealing hundreds of shoes and solving
+    // the average composition of each band. That depends only on the rules, so it is done once.
+    const bandCache = new Map<string, CountBand[]>();
+    const bandsFor = (rules: Rules): CountBand[] => {
+      const key = JSON.stringify(rules);
+      let bands = bandCache.get(key);
+      if (!bands) { bands = countBands(rules); bandCache.set(key, bands); }
+      return bands;
+    };
+
+    r.get('/blackjack/projection', {
+      schema: {
+        tags: ['blackjack'],
+        summary: 'What a bankroll is worth per day, and how wide the day is',
+        description: 'The frequency of each true count is measured by dealing shoes; the edge at each is solved from the average composition seen there; the bet is what the staking advice would really bet. The expected day is reported beside its standard deviation because, at these variances, the mean says very little about any one day.',
+        querystring: RulesSchema.extend({
+          bankroll: z.coerce.number().min(0).max(100_000_000).default(0),
+          kellyFraction: z.coerce.number().min(0).max(1).default(0.5),
+          handsPerDay: z.coerce.number().int().min(1).max(5000).default(309),
+          dailyTarget: z.coerce.number().min(0).max(10_000_000).optional(),
+        }),
+        response: { 200: Json },
+      },
+      handler: async (req) => {
+        const { bankroll, kellyFraction, handsPerDay, dailyTarget, ...rules } = req.query;
+        const bands = bandsFor(rules);
+        const projection = project(bands, { bankroll, kellyFraction, handsPerDay });
+        return {
+          rules,
+          ...projection,
+          target: dailyTarget === undefined ? null : {
+            daily: dailyTarget,
+            bankrollNeeded: bankrollForDaily(bands, dailyTarget, { kellyFraction, handsPerDay }),
+          },
         };
       },
     });
